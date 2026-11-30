@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import { ZipArchive } from 'archiver';
 import sharp from 'sharp';
-import { PDFDocument, PDFPage, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, PDFPage, StandardFonts } from 'pdf-lib';
 
 export type ParsedRequirements = {
   imageCount: number | null;
@@ -324,31 +324,17 @@ async function createPortfolioPdf(outputPath: string, input: ExportGenerationInp
 
     if (isFullImageLayout) {
       const labelHeight = shouldReserveLabelArea ? labelFontSize + labelPadding * 2 : 0;
-      const isLandscape = dims.width > dims.height;
-      const pageWidth = isLandscape ? 792 : 612;
-      const pageHeight = isLandscape ? 612 : 792;
-      const imageAreaHeight = pageHeight - labelHeight;
-      const page = pdf.addPage([pageWidth, pageHeight]);
-
-      // Use "cover" so the image fully fills the page width/height area.
-      // Overflow is intentionally clipped by the page bounds.
-      const scale = Math.max(pageWidth / dims.width, imageAreaHeight / dims.height);
-      const drawWidth = Math.ceil(dims.width * scale);
-      const drawHeight = Math.ceil(dims.height * scale);
-      const drawX = Math.floor((pageWidth - drawWidth) / 2);
-      const drawY = labelHeight + Math.floor((imageAreaHeight - drawHeight) / 2);
+      const pageWidth = dims.width > dims.height ? 792 : 612;
+      const drawHeight = (pageWidth * dims.height) / dims.width;
+      // The page grows to fit the whole image plus the label strip, so nothing is cropped.
+      const page = pdf.addPage([pageWidth, drawHeight + labelHeight]);
 
       page.drawImage(image, {
-        x: drawX,
-        y: drawY,
-        width: drawWidth,
+        x: 0,
+        y: labelHeight,
+        width: pageWidth,
         height: drawHeight,
       });
-
-      // The cover-fit image can spill into the label strip, so repaint it white.
-      if (shouldReserveLabelArea) {
-        page.drawRectangle({ x: 0, y: 0, width: pageWidth, height: labelHeight, color: rgb(1, 1, 1) });
-      }
 
       if (shouldDrawLabel) {
         drawStyledLabel(page, labelPadding, labelPadding, labelFontSize, entries, font, boldFont);
